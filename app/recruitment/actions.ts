@@ -1,0 +1,58 @@
+"use server";
+import {cookies} from "next/headers";
+import {redirect} from "next/navigation";
+import {revalidatePath} from "next/cache";
+import bcrypt from "bcryptjs";
+import {z} from "zod";
+import type {RowDataPacket,ResultSetHeader} from "mysql2/promise";
+import {db,rows,write} from "../../lib/db";
+import {actor,gate,COOKIE,digest,token} from "../../lib/auth";
+const stages=["Applied","Screening","Interview","Offering","Hired","Rejected"] as const;
+export async function login(form:FormData){
+ gate();
+ const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72)}).safeParse(Object.fromEntries(form));
+ if(!v.success)redirect("/recruitment/login?error=1");
+ const subject=digest(v.data.email);
+ const connection=await db().getConnection();let ok=false;const raw=token();
+ try{
+ await connection.beginTransaction();
+ await connection.execute("INSERT INTO login_limits(subject_hash,attempts,expires_at) VALUES(?,0,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<=UTC_TIMESTAMP(),0,attempts),expires_at=IF(expires_at<=UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),expires_at)",[subject]);
+ const [limits]=await connection.execute<RowDataPacket[]>("SELECT attempts FROM login_limits WHERE subject_hash=? FOR UPDATE",[subject]);
+ if(Number(limits[0].attempts)<5){
+ const [users]=await connection.execute<RowDataPacket[]>("SELECT id,password_hash FROM recruiters WHERE email=? AND active=1 FOR UPDATE",[v.data.email]);
+ const user=users[0];const matches=await bcrypt.compare(v.data.password,user?.password_hash??"$2b$12$LQv3c1yqBWVHxkd0LHAkCOYyZI6o0YjZ6PCX8PjJmL86gT.Djy7C6");
+ if(user&&matches){await connection.execute("INSERT INTO recruiter_sessions(token_hash,recruiter_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",[digest(raw),user.id]);await connection.execute("DELETE FROM login_limits WHERE subject_hash=?",[subject]);ok=true;}
+ else await connection.execute("UPDATE login_limits SET attempts=attempts+1 WHERE subject_hash=?",[subject]);
+ }
+ await connection.commit();
+ }catch(error){await connection.rollback();throw error}finally{connection.release()}
+ if(!ok)redirect("/recruitment/login?error=1");
+ (await cookies()).set(COOKIE,raw,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/recruitment",maxAge:28800});
+ redirect("/recruitment");
+}
+export async function logout(){const store=await cookies();const raw=store.get(COOKIE)?.value;if(raw&&/^[a-f0-9]{64}$/.test(raw))await write("DELETE FROM recruiter_sessions WHERE token_hash=?",[digest(raw)]);store.set(COOKIE,"",{path:"/recruitment",maxAge:0,httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax"});redirect("/recruitment/login")}
+export async function createJob(form:FormData){
+ const user=await actor();if(user.role!=="ADMIN")redirect("/recruitment/jobs?error=1");
+ const v=z.object({title:z.string().trim().min(3).max(120),brand:z.enum(["Jojo Juice","Anna Saltbread","Guulak","JLY Dessert","JOJO Group"]),location:z.string().trim().min(2).max(120),employment:z.enum(["Full Time","Part Time","Contract","Internship"]),description:z.string().trim().min(20).max(5000)}).safeParse(Object.fromEntries(form));
+ if(!v.success)redirect("/recruitment/jobs?error=1");
+ const d=v.data;await write("INSERT INTO jobs(title,brand,location,employment,description,created_by) VALUES(?,?,?,?,?,?)",[d.title,d.brand,d.location,d.employment,d.description,user.id]);revalidatePath("/recruitment/jobs");redirect("/recruitment/jobs");
+}
+export async function jobStatus(form:FormData){
+ const user=await actor();if(user.role!=="ADMIN")redirect("/recruitment/jobs?error=1");
+ const v=z.object({id:z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),status:z.enum(["PUBLISHED","CLOSED"])}).safeParse(Object.fromEntries(form));
+ if(!v.success)redirect("/recruitment/jobs?error=1");
+ await write("UPDATE jobs SET status=? WHERE id=? AND ((status='DRAFT' AND ?='PUBLISHED') OR (status='PUBLISHED' AND ?='CLOSED'))",[v.data.status,v.data.id,v.data.status,v.data.status]);revalidatePath("/career");revalidatePath("/recruitment/jobs");redirect("/recruitment/jobs");
+}
+export async function moveCandidate(form:FormData){
+ const user=await actor();
+ const v=z.object({id:z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),from:z.enum(stages),to:z.enum(stages),reason:z.string().trim().max(160).optional(),note:z.string().trim().max(500).optional()}).safeParse(Object.fromEntries(form));
+ if(!v.success)redirect("/recruitment?error=1");
+ const d=v.data;
+ if(["Hired","Rejected"].includes(d.from)||(d.to!=="Rejected"&&stages.indexOf(d.to)!==stages.indexOf(d.from)+1)||(d.to==="Rejected"&&!d.reason))redirect("/recruitment?error=1");
+ const connection=await db().getConnection();let ok=false;
+ try{await connection.beginTransaction();
+ const [result]=await connection.execute<ResultSetHeader>("UPDATE applications SET stage=? WHERE id=? AND stage=?",[d.to,d.id,d.from]);
+ if(result.affectedRows===1){await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.reason||null,d.note||null]);ok=true}
+ await connection.commit()}catch(error){await connection.rollback();throw error}finally{connection.release()}
+ revalidatePath("/recruitment");redirect(ok?"/recruitment":"/recruitment?error=1");
+}

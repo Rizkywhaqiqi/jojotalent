@@ -1,0 +1,13 @@
+import Link from "next/link";
+import type {RowDataPacket} from "mysql2/promise";
+import {actor} from "../../lib/auth";
+import {rows} from "../../lib/db";
+import {logout,moveCandidate} from "./actions";
+export const dynamic="force-dynamic";
+const stages=["Applied","Screening","Interview","Offering","Hired","Rejected"] as const;
+export default async function Page({searchParams}:{searchParams:Promise<{error?:string;stage?:string;cursor?:string}>}){
+ const user=await actor();const q=await searchParams;
+ const selected=stages.find(s=>s===q.stage)??"Applied";const cursor=/^\d{1,15}$/.test(q.cursor??"")?Number(q.cursor):Number.MAX_SAFE_INTEGER;
+ const [counts,groups]=await Promise.all([rows<RowDataPacket>("SELECT stage,COUNT(*) total FROM applications GROUP BY stage"),Promise.all(stages.map(s=>rows<RowDataPacket>("SELECT a.id,a.full_name,a.stage,a.cv_status,j.title,j.brand FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.stage=? AND a.id<? ORDER BY a.id DESC LIMIT 25",[s,s===selected?cursor:Number.MAX_SAFE_INTEGER])))]);
+ return <main><header><div><h1>Recruitment Pipeline</h1><p>{user.role} · JOJO Talent</p></div><form action={logout}><button className="reject-button">Keluar</button></form></header><p><Link href="/recruitment/jobs">Manajemen lowongan</Link> · <Link href="/career">Career</Link></p>{q.error&&<p role="alert">Perubahan tidak valid atau kandidat sudah berubah.</p>}<div className="board">{stages.map((s,i)=><section className={"lane "+(s==="Rejected"?"lane-rejected":"")} key={s}><h2>{s} · {String(counts.find(c=>c.stage===s)?.total??0)}</h2>{groups[i].map(c=><article className="candidate" key={c.id}><strong>{c.full_name}</strong><span>{c.title} · {c.brand}</span><small>CV: {c.cv_status}</small><Link href={"/recruitment/candidates/"+c.id}>Riwayat & detail</Link>{i<4&&<><form action={moveCandidate}><input type="hidden" name="id" value={c.id}/><input type="hidden" name="from" value={s}/><input type="hidden" name="to" value={stages[i+1]}/><button className="primary">Lanjut {stages[i+1]}</button></form><details><summary>Tolak kandidat</summary><form className="reject-form" action={moveCandidate}><input type="hidden" name="id" value={c.id}/><input type="hidden" name="from" value={s}/><input type="hidden" name="to" value="Rejected"/><label>Alasan<input name="reason" required maxLength={160}/></label><label>Catatan<textarea name="note" maxLength={500}/></label><button className="reject-button">Konfirmasi penolakan</button></form></details></>}</article>)}{groups[i].length===25&&<Link href={"/recruitment?stage="+s+"&cursor="+groups[i][24].id}>Muat kandidat lebih lama</Link>}</section>)}</div></main>
+}
