@@ -7,11 +7,13 @@ import {z} from "zod";
 import type {RowDataPacket,ResultSetHeader} from "mysql2/promise";
 import {db,write} from "../../lib/db";
 import {actor,gate,COOKIE,digest,token} from "../../lib/auth";
+import {challenge} from "../../lib/candidate-auth";
+import {transitionIssue} from "../../lib/workflow";
 import {stages,allowed,validRejection} from "../../lib/pipeline";
 export async function login(form:FormData){
  gate();
- const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72)}).safeParse(Object.fromEntries(form));
- if(!v.success)redirect("/recruitment/login?error=1");
+ const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72).refine(s=>Buffer.byteLength(s,"utf8")<=72)}).safeParse(Object.fromEntries(form));
+ if(!v.success||!await challenge(form,"recruiter_login"))redirect("/recruitment/login?error=1");
  const subject=digest(v.data.email);
  const connection=await db().getConnection();let ok=false;const raw=token();
  try{
@@ -21,7 +23,7 @@ export async function login(form:FormData){
  if(Number(limits[0].attempts)<5){
  const [users]=await connection.execute<RowDataPacket[]>("SELECT id,password_hash FROM recruiters WHERE email=? AND active=1 FOR UPDATE",[v.data.email]);
  const user=users[0];const matches=await bcrypt.compare(v.data.password,user?.password_hash??"$2b$12$LQv3c1yqBWVHxkd0LHAkCOYyZI6o0YjZ6PCX8PjJmL86gT.Djy7C6");
- if(user&&matches){await connection.execute("INSERT INTO recruiter_sessions(token_hash,recruiter_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",[digest(raw),user.id]);await connection.execute("DELETE FROM login_limits WHERE subject_hash=?",[subject]);ok=true;}
+ if(user&&matches){await connection.execute("INSERT INTO recruiter_sessions(token_hash,recruiter_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",[digest(raw),user.id]);await connection.execute("DELETE FROM login_limits WHERE subject_hash=?",[subject]);await connection.execute("INSERT INTO workflow_audit(recruiter_id,action) VALUES(?,?)",[user.id,"login"]);ok=true;}
  else await connection.execute("UPDATE login_limits SET attempts=attempts+1 WHERE subject_hash=?",[subject]);
  }
  await connection.commit();
@@ -49,10 +51,19 @@ export async function moveCandidate(form:FormData){
  if(!v.success)return {ok:false,message:"Data perpindahan tidak valid."};
  const d=v.data;
  if(!allowed(d.from,d.to)||(d.to==="Rejected"&&!validRejection(d.reason,d.note)))return {ok:false,message:"Perpindahan atau alasan penolakan tidak valid."};
- const connection=await db().getConnection();let ok=false;
+ const connection=await db().getConnection();let ok=false;let issue:string|null=null;
  try{await connection.beginTransaction();
+ const [locked]=await connection.execute<RowDataPacket[]>("SELECT stage,candidate_id FROM applications WHERE id=? FOR UPDATE",[d.id]);
+ if(locked[0]?.stage!==d.from){await connection.rollback();return {ok:false,message:"Status kandidat sudah berubah."}}
+ const [interviews]=await connection.execute<RowDataPacket[]>("SELECT id FROM interviews WHERE application_id=? AND status='Completed' LIMIT 1",[d.id]);
+ const [offers]=await connection.execute<RowDataPacket[]>("SELECT application_id FROM employment_offers WHERE application_id=? AND status='Accepted'",[d.id]);
+ issue=transitionIssue(d.from,d.to,!!interviews.length,!!offers.length,d.reason,d.note);
+ if(issue){await connection.rollback();return {ok:false,message:issue}}
  const [result]=await connection.execute<ResultSetHeader>("UPDATE applications SET stage=? WHERE id=? AND stage=?",[d.to,d.id,d.from]);
- if(result.affectedRows===1){await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.to==="Rejected"?d.reason||null:null,d.to==="Rejected"?d.note||null:null]);ok=true}
+ if(result.affectedRows===1){
+ if(d.to==="Rejected"){await connection.execute("UPDATE interviews SET status='Cancelled',note='Candidate rejected' WHERE application_id=? AND status='Scheduled'",[d.id]);await connection.execute("UPDATE employment_offers SET status='Expired' WHERE application_id=? AND status IN ('Draft','Sent')",[d.id]);}
+ if(d.to==="Offering"){await connection.execute("UPDATE interviews SET status='Cancelled',note='Candidate moved to offering' WHERE application_id=? AND status='Scheduled'",[d.id]);}
+ await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.to==="Rejected"?d.reason||null:null,d.to==="Rejected"?d.note||null:null]);if(locked[0].candidate_id)await connection.execute("INSERT INTO candidate_notifications(candidate_id,title,message) VALUES(?,?,?)",[locked[0].candidate_id,"Status lamaran diperbarui","Status lamaran JT-"+d.id+": "+d.to]);ok=true}
  await connection.commit()}catch(error){await connection.rollback();throw error}finally{connection.release()}
  revalidatePath("/recruitment");revalidatePath("/recruitment/candidates/"+d.id);return {ok,message:ok?"Status kandidat berhasil disimpan.":"Status kandidat sudah berubah. Muat ulang data."};
 }
