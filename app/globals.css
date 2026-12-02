@@ -63,3 +63,10 @@
 @media(max-width:760px){.auth-glass-main{grid-template-columns:1fr;gap:20px;padding-block:28px;min-height:0}.auth-intro{padding:8px 0}.auth-intro h2{font-size:clamp(32px,8vw,48px);margin:10px 0}.auth-intro>p:not(.section-kicker){font-size:14px}.auth-brands{display:none}.auth-back{display:inline-block;margin-top:10px}.auth-glass-panel{border-radius:20px;padding:20px}.auth-form{gap:14px}}@media(max-width:360px){.auth-glass-panel{padding:14px}.auth-glass-main{width:calc(100% - 20px)}}
 
 .auth-photo{height:clamp(180px,23vw,300px);margin-top:24px;border-radius:22px;border:1px solid #fff;background:url('/images/jojo-career-hero.webp') 78% center/cover no-repeat,linear-gradient(145deg,#fff8,#e8b7c2);box-shadow:inset 0 1px 2px #fff,0 12px 32px #5e233611;overflow:hidden}@media(max-width:760px){.auth-photo{height:160px;margin-top:16px;background-position:75% 43%}}
+
+/* Seamless photographic hero: no artificial glass outlines over the portrait. */
+.glass-careers .photo-hero{width:100%;max-width:none;margin-inline:0;padding-inline:max(7%,calc((100% - 1120px)/2));background:linear-gradient(90deg,#f8f4f5f5 0%,#f8f4f5d9 22%,#f8f4f57a 38%,transparent 58%),url('/images/jojo-career-hero.webp') center center/cover no-repeat,#f3e5e8}
+.glass-careers .hero-glare{display:none}
+.glass-careers .photo-hero-copy{width:46%;max-width:570px}
+@media(max-width:900px){.glass-careers .photo-hero-copy{width:53%}}
+@media(max-width:760px){.glass-careers .photo-hero{padding-inline:25px;background:linear-gradient(180deg,#f9f4f6 0%,#f9f4f6 32%,#f9f4f6e6 45%,#f9f4f600 69%),url('/images/jojo-career-hero.webp') 80% bottom/auto 355px no-repeat,linear-gradient(155deg,#f9f4f6 40%,#e8b7c2 72%,#c12336 100%)}.glass-careers .photo-hero-copy{width:100%}}
