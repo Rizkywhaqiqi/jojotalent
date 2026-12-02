@@ -42,6 +42,9 @@ jobs:
         with:
           node-version: '24'
       - run: npm install
+      - name: Trust disposable MySQL container CA
+        run: docker cp "${{ job.services.mysql.id }}:/var/lib/mysql/ca.pem" "$RUNNER_TEMP/talent-ci-ca.pem"
       - run: node --test tests/database-integration.mjs
         env:
           TALENT_CI_DATABASE: '1'
+          TALENT_CI_CA: ${{ runner.temp }}/talent-ci-ca.pem

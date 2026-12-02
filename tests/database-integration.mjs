@@ -6,8 +6,9 @@ import mysql from "mysql2/promise";
 import bcrypt from "bcryptjs";
 test("isolated MySQL 8.4 migrations, identity and application constraints", async()=>{
  assert.equal(process.env.TALENT_CI_DATABASE,"1","CI-only test; never point this at production");
- const c=await mysql.createConnection({host:"127.0.0.1",port:3306,user:"ci_talent",password:"ci-talent-local-only",database:"jojo_recruitment",multipleStatements:true});
+ const c=await mysql.createConnection({host:"127.0.0.1",port:3306,user:"ci_talent",password:"ci-talent-local-only",database:"jojo_recruitment",multipleStatements:true,ssl:{ca:await readFile(process.env.TALENT_CI_CA,"utf8"),rejectUnauthorized:true,verifyIdentity:false}});
  try{
+  const [[tls]]=await c.query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");assert.ok(tls.Value,"CI connection must use TLS");
   const [[before]]=await c.query("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema=DATABASE()");
   assert.equal(Number(before.n),0,"requires an empty disposable database");
   for(const f of ["001_recruitment.sql","002_candidate_review.sql","003_workflow.sql","004_candidate_portal.sql"]) await c.query(await readFile(new URL("../database/"+f,import.meta.url),"utf8"));
