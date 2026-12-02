@@ -1,1 +1,3 @@
 import {test,expect} from "@playwright/test";test("disabled portal does not expose demo at root",async({page})=>{await page.goto("/");await expect(page.getByRole("heading",{name:"Temukan kesempatan kariermu."})).toBeVisible();await expect(page.getByText("DEMO MODE")).toHaveCount(0)});for(const path of ["/login","/register","/candidate","/candidate/profile","/candidate/applications","/career","/recruitment"]){test("disabled route "+path,async({request})=>{expect((await request.get(path)).status()).toBe(404)})}
+
+test("CV download is blocked while backend disabled",async({request})=>{expect((await request.get("/recruitment/candidates/1/cv")).status()).toBe(404)});
