@@ -11,7 +11,7 @@ import {transitionIssue} from "../../lib/workflow";
 import {stages,allowed,validRejection} from "../../lib/pipeline";
 export async function login(form:FormData){
  gate();
- const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72)}).safeParse(Object.fromEntries(form));
+ const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72).refine(s=>Buffer.byteLength(s,"utf8")<=72)}).safeParse(Object.fromEntries(form));
  if(!v.success)redirect("/recruitment/login?error=1");
  const subject=digest(v.data.email);
  const connection=await db().getConnection();let ok=false;const raw=token();
@@ -59,7 +59,10 @@ export async function moveCandidate(form:FormData){
  issue=transitionIssue(d.from,d.to,!!interviews.length,!!offers.length,d.reason,d.note);
  if(issue){await connection.rollback();return {ok:false,message:issue}}
  const [result]=await connection.execute<ResultSetHeader>("UPDATE applications SET stage=? WHERE id=? AND stage=?",[d.to,d.id,d.from]);
- if(result.affectedRows===1){await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.to==="Rejected"?d.reason||null:null,d.to==="Rejected"?d.note||null:null]);ok=true}
+ if(result.affectedRows===1){
+ if(d.to==="Rejected"){await connection.execute("UPDATE interviews SET status='Cancelled',note='Candidate rejected' WHERE application_id=? AND status='Scheduled'",[d.id]);await connection.execute("UPDATE employment_offers SET status='Expired' WHERE application_id=? AND status IN ('Draft','Sent')",[d.id]);}
+ if(d.to==="Offering"){await connection.execute("UPDATE interviews SET status='Cancelled',note='Candidate moved to offering' WHERE application_id=? AND status='Scheduled'",[d.id]);}
+ await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.to==="Rejected"?d.reason||null:null,d.to==="Rejected"?d.note||null:null]);ok=true}
  await connection.commit()}catch(error){await connection.rollback();throw error}finally{connection.release()}
  revalidatePath("/recruitment");revalidatePath("/recruitment/candidates/"+d.id);return {ok,message:ok?"Status kandidat berhasil disimpan.":"Status kandidat sudah berubah. Muat ulang data."};
 }
