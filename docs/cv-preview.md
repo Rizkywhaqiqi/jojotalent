@@ -1,0 +1,2 @@
+# CV preview
+On-demand browser canvas rendering with locally bundled PDF.js worker. No external CV sharing, no PDF annotation or scripting layer, no inline raw PDF frame. Authenticated download endpoint remains attachment-only and logs preview separately. Client limits: 100 pages, 2400px longest rendered edge, max image size 16MP. Not a malware scanner or fully isolated security boundary. Do not claim a PDF is safe. Test real PDF rendering after deployment; production schema migration 005 remains a prerequisite.
