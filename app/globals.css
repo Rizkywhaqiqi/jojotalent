@@ -70,3 +70,6 @@
 .glass-careers .photo-hero-copy{width:46%;max-width:570px}
 @media(max-width:900px){.glass-careers .photo-hero-copy{width:53%}}
 @media(max-width:760px){.glass-careers .photo-hero{padding-inline:25px;background:linear-gradient(180deg,#f9f4f6 0%,#f9f4f6 32%,#f9f4f6e6 45%,#f9f4f600 69%),url('/images/jojo-career-hero.webp') 80% bottom/auto 355px no-repeat,linear-gradient(155deg,#f9f4f6 40%,#e8b7c2 72%,#c12336 100%)}.glass-careers .photo-hero-copy{width:100%}}
+
+/* Company identity on authentication pages; optimized responsive image. */
+.auth-photo.auth-building{position:relative;height:clamp(200px,25vw,320px);background:linear-gradient(145deg,#fff8,#e8b7c2);border:0;box-shadow:none;border-radius:20px;isolation:isolate}.auth-building img{object-fit:cover;object-position:75% center}.auth-building:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#f8f4f526,transparent 35%),linear-gradient(0deg,#eddee320,transparent 25%)}@media(max-width:760px){.auth-photo.auth-building{height:clamp(170px,45vw,250px);border-radius:16px}.auth-building img{object-position:70% center}}
