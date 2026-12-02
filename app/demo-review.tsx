@@ -5,7 +5,7 @@ import type {Stage} from "../lib/pipeline";
 import {criteria} from "../lib/review";
 export type DemoEvaluation={id:string;stage:Stage;scores:number[];note:string;at:string};
 export type DemoCandidate={id:string;name:string;role:string;brand:string;stage:Stage;date:string;rejectedFrom?:Stage;reason?:string;note?:string;history?:{from:Stage;to:Stage;at:string;reason?:string;note?:string}[];evaluations?:DemoEvaluation[]};
-type Props={candidate:DemoCandidate;initialReject:boolean;onClose:()=>void;onMove:(to:Stage,reason?:string,note?:string)=>void;onEvaluate:(review:DemoEvaluation)=>void};
+type Props={candidate:DemoCandidate;initialReject:boolean;onClose:()=>void;onMove:(to:Stage,reason?:string,note?:string)=>boolean;onEvaluate:(review:DemoEvaluation)=>void};
 const tabs=["Profil","CV","Penilaian","Riwayat"] as const;
 const format=(at:string)=>new Date(at).toLocaleString("id-ID",{timeZone:"Asia/Pontianak"})+" WIB";
 export default function DemoReview({candidate:c,initialReject,onClose,onMove,onEvaluate}:Props){
@@ -13,7 +13,7 @@ export default function DemoReview({candidate:c,initialReject,onClose,onMove,onE
  const [tab,setTab]=useState<typeof tabs[number]>("Profil"),[reject,setReject]=useState(initialReject),[reason,setReason]=useState(""),[note,setNote]=useState(""),[scores,setScores]=useState([0,0,0,0,0]),[reviewNote,setReviewNote]=useState(""),[message,setMessage]=useState("");
  useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close()},[]);
  const done=terminal(c.stage);
- function move(to:Stage,why?:string,details?:string){onMove(to,why,details);setReject(false);setReason("");setNote("");setScores([0,0,0,0,0]);setReviewNote("");setMessage("Status demo diperbarui.")}
+ function move(to:Stage,why?:string,details?:string){if(!onMove(to,why,details)){setMessage("Perpindahan diblokir. Selesaikan interview atau offering yang diperlukan terlebih dahulu.");return}setReject(false);setReason("");setNote("");setScores([0,0,0,0,0]);setReviewNote("");setMessage("Status demo diperbarui.")}
  function save(){if(done||scores.some(s=>s<1||s>5))return;onEvaluate({id:crypto.randomUUID(),stage:c.stage,scores:[...scores],note:reviewNote.trim(),at:new Date().toISOString()});setScores([0,0,0,0,0]);setReviewNote("");setMessage("Penilaian demo tersimpan.")}
  return <dialog ref={ref} className="review-drawer" aria-label="Candidate Review — demo" onCancel={e=>{e.preventDefault();onClose()}}>
  <header className="review-header"><div><small>CANDIDATE REVIEW · DEMO</small><h2>{c.name}</h2><p>{c.id} · {c.role} · {c.brand}</p></div><button aria-label="Tutup review" onClick={onClose}>×</button></header>
