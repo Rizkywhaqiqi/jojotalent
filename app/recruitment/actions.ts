@@ -5,9 +5,9 @@ import {revalidatePath} from "next/cache";
 import bcrypt from "bcryptjs";
 import {z} from "zod";
 import type {RowDataPacket,ResultSetHeader} from "mysql2/promise";
-import {db,rows,write} from "../../lib/db";
+import {db,write} from "../../lib/db";
 import {actor,gate,COOKIE,digest,token} from "../../lib/auth";
-const stages=["Applied","Screening","Interview","Offering","Hired","Rejected"] as const;
+import {stages,allowed,validRejection} from "../../lib/pipeline";
 export async function login(form:FormData){
  gate();
  const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72)}).safeParse(Object.fromEntries(form));
@@ -46,13 +46,13 @@ export async function jobStatus(form:FormData){
 export async function moveCandidate(form:FormData){
  const user=await actor();
  const v=z.object({id:z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),from:z.enum(stages),to:z.enum(stages),reason:z.string().trim().max(160).optional(),note:z.string().trim().max(500).optional()}).safeParse(Object.fromEntries(form));
- if(!v.success)redirect("/recruitment?error=1");
+ if(!v.success)return {ok:false,message:"Data perpindahan tidak valid."};
  const d=v.data;
- if(["Hired","Rejected"].includes(d.from)||(d.to!=="Rejected"&&stages.indexOf(d.to)!==stages.indexOf(d.from)+1)||(d.to==="Rejected"&&!d.reason))redirect("/recruitment?error=1");
+ if(!allowed(d.from,d.to)||(d.to==="Rejected"&&!validRejection(d.reason,d.note)))return {ok:false,message:"Perpindahan atau alasan penolakan tidak valid."};
  const connection=await db().getConnection();let ok=false;
  try{await connection.beginTransaction();
  const [result]=await connection.execute<ResultSetHeader>("UPDATE applications SET stage=? WHERE id=? AND stage=?",[d.to,d.id,d.from]);
- if(result.affectedRows===1){await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.reason||null,d.note||null]);ok=true}
+ if(result.affectedRows===1){await connection.execute("INSERT INTO stage_events(application_id,recruiter_id,from_stage,to_stage,reason,note) VALUES(?,?,?,?,?,?)",[d.id,user.id,d.from,d.to,d.to==="Rejected"?d.reason||null:null,d.to==="Rejected"?d.note||null:null]);ok=true}
  await connection.commit()}catch(error){await connection.rollback();throw error}finally{connection.release()}
- revalidatePath("/recruitment");redirect(ok?"/recruitment":"/recruitment?error=1");
+ revalidatePath("/recruitment");revalidatePath("/recruitment/candidates/"+d.id);return {ok,message:ok?"Status kandidat berhasil disimpan.":"Status kandidat sudah berubah. Muat ulang data."};
 }

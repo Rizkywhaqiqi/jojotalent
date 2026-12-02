@@ -1,6 +1,6 @@
 # Recruitment backend rollout — disabled by default
 
-The root is still a simulated Kanban; /recruitment is the authenticated database-backed workspace, /career is public only when TALENT_ENABLED=true. Preview database access is blocked. Recruiter and Admin roles are group-wide; brand-level RBAC is not yet implemented. ADMIN creates/publishes/closes jobs; recruiters can manage stages. All real transitions are guarded and recorded transactionally. Real board uses accessible forms, not drag-and-drop yet. Hired does not create an employee.
+The root is still a simulated Kanban; /recruitment is the authenticated database-backed workspace, /career is public only when TALENT_ENABLED=true. Preview database access is blocked. Recruiter and Admin roles are group-wide; brand-level RBAC is not yet implemented. ADMIN creates/publishes/closes jobs; recruiters can manage stages. All real transitions are guarded and recorded transactionally. Real board supports native desktop drag-and-drop and accessible button alternatives. Rejection requires confirmation; stage changes remain server-authorized and transactional. Browser and database integration tests are still required. Hired does not create an employee.
 
 Before enabling:
 1. Make repository private, create isolated jojo_recruitment MySQL database and dedicated runtime user (no DDL, no other schemas); run 001_recruitment.sql using migration user. Provision initial Admin with bcrypt hash cost 12 via secure offline process; never store default passwords. Confirm TLS identity and account permissions.
