@@ -32,7 +32,7 @@ export async function login(form:FormData){
  if(serviceError)redirect("/recruitment/login?error=service");
  if(!ok)redirect("/recruitment/login?error=1");
  (await cookies()).set(COOKIE,raw,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/recruitment",maxAge:28800});
- redirect("/recruitment");
+ redirect("/recruitment/modules/dashboard");
 }
 export async function logout(){const store=await cookies();const raw=store.get(COOKIE)?.value;if(raw&&/^[a-f0-9]{64}$/.test(raw))await write("DELETE FROM recruiter_sessions WHERE token_hash=?",[digest(raw)]);store.set(COOKIE,"",{path:"/recruitment",maxAge:0,httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax"});redirect("/recruitment/login")}
 export async function createJob(form:FormData){
@@ -45,7 +45,7 @@ export async function jobStatus(form:FormData){
  const user=await actor();if(user.role!=="ADMIN")redirect("/recruitment/jobs?error=1");
  const v=z.object({id:z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),status:z.enum(["PUBLISHED","CLOSED"])}).safeParse(Object.fromEntries(form));
  if(!v.success)redirect("/recruitment/jobs?error=1");
- await write("UPDATE jobs SET status=? WHERE id=? AND ((status='DRAFT' AND ?='PUBLISHED') OR (status='PUBLISHED' AND ?='CLOSED'))",[v.data.status,v.data.id,v.data.status,v.data.status]);revalidatePath("/career");revalidatePath("/recruitment/jobs");redirect("/recruitment/jobs");
+ const result=await write("UPDATE jobs SET status=? WHERE id=? AND ((status IN ('DRAFT','CLOSED') AND ?='PUBLISHED') OR (status='PUBLISHED' AND ?='CLOSED'))",[v.data.status,v.data.id,v.data.status,v.data.status]);revalidatePath("/career");revalidatePath("/recruitment/jobs");redirect("/recruitment/jobs?"+(result.affectedRows===1?"ok":"error")+"=1");
 }
 export async function moveCandidate(form:FormData){
  const user=await actor();

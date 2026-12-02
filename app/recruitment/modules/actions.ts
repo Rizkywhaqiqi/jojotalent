@@ -5,6 +5,7 @@ import {db} from "../../../lib/db";
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import type {RowDataPacket} from "mysql2/promise";
+import {todayWib} from "../../../lib/presentation";
 import {offerTransition} from "../../../lib/workflow";
 const id=z.string().regex(/^[1-9][0-9]{0,14}$/);
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>{const d=new Date(s+"T00:00:00Z");return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s});
@@ -21,7 +22,7 @@ const schema=z.discriminatedUnion("kind",[
 ]);
 const destinations={interview:"interviews",interviewStatus:"interviews",offer:"offers",offerStatus:"offers",pool:"pool",poolRemove:"pool",onboarding:"onboarding",settings:"settings"} as const;
 export async function mutate(form:FormData){
- const user=await actor();const parsed=schema.safeParse(Object.fromEntries(form));if(!parsed.success)redirect("/recruitment/modules/dashboard?error=1");
+ const user=await actor();const parsed=schema.safeParse(Object.fromEntries(form));if(!parsed.success){const kind=String(form.get("kind"));const dest=Object.hasOwn(destinations,kind)?destinations[kind as keyof typeof destinations]:"dashboard";redirect("/recruitment/modules/"+dest+"?error=1")}
  const d=parsed.data;const target="/recruitment/modules/"+destinations[d.kind];const conn=await db().getConnection();let ok=false;
  try{await conn.beginTransaction();
  if(d.kind==="settings"){if(user.role!=="ADMIN")throw Error("forbidden");await conn.execute("INSERT INTO workspace_settings(id,name,retention_days) VALUES(1,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name),retention_days=VALUES(retention_days)",[d.name,d.retention]);}
@@ -30,7 +31,7 @@ export async function mutate(form:FormData){
  switch(d.kind){
  case "interview": {if(stage!=="Interview")throw Error("stage");const [existing]=await conn.execute<RowDataPacket[]>("SELECT id FROM interviews WHERE application_id=? AND status='Scheduled'",[d.candidate]);if(existing.length)throw Error("already scheduled");const scheduled=new Date(d.date+"T"+d.time+":00+07:00");if(scheduled.getTime()<=Date.now())throw Error("past schedule");const at=scheduled.toISOString().slice(0,19).replace("T"," ");await conn.execute("INSERT INTO interviews(application_id,recruiter_id,scheduled_at,interviewer,location) VALUES(?,?,?,?,?)",[d.candidate,user.id,at,d.interviewer,d.location]);break}
  case "interviewStatus": {if(stage!=="Interview")throw Error("stage");const [i]=await conn.execute<RowDataPacket[]>("SELECT id FROM interviews WHERE id=? AND application_id=? AND status='Scheduled' AND (?='Cancelled' OR scheduled_at<=UTC_TIMESTAMP()) FOR UPDATE",[d.record,d.candidate,d.status]);if(!i.length)throw Error("state");await conn.execute("UPDATE interviews SET status=?,note=? WHERE id=?",[d.status,d.note,d.record]);break}
- case "offer": if(stage!=="Offering")throw Error("stage");await conn.execute("INSERT INTO employment_offers(application_id,recruiter_id,salary,placement,contract_type,start_date) VALUES(?,?,?,?,?,?)",[d.candidate,user.id,d.salary,d.placement,d.contract,d.start]);break;
+ case "offer": {if(stage!=="Offering"||d.start<todayWib())throw Error("stage or date");const [old]=await conn.execute<RowDataPacket[]>("SELECT status FROM employment_offers WHERE application_id=? FOR UPDATE",[d.candidate]);if(old.length){if(old[0].status!=="Draft")throw Error("Only drafts may be edited");await conn.execute("UPDATE employment_offers SET recruiter_id=?,salary=?,placement=?,contract_type=?,start_date=? WHERE application_id=? AND status='Draft'",[user.id,d.salary,d.placement,d.contract,d.start,d.candidate])}else await conn.execute("INSERT INTO employment_offers(application_id,recruiter_id,salary,placement,contract_type,start_date) VALUES(?,?,?,?,?,?)",[d.candidate,user.id,d.salary,d.placement,d.contract,d.start]);break;}
  case "offerStatus": {if(r[0].candidate_id&&["Accepted","Declined"].includes(d.status))throw Error("candidate response required");if(stage!=="Offering")throw Error("stage");const [o]=await conn.execute<RowDataPacket[]>("SELECT status FROM employment_offers WHERE application_id=? FOR UPDATE",[d.candidate]);if(!o.length||!offerTransition(o[0].status,d.status))throw Error("state");await conn.execute("UPDATE employment_offers SET status=? WHERE application_id=?",[d.status,d.candidate]);break}
  case "pool": if(stage!=="Rejected")throw Error("stage");await conn.execute("INSERT INTO talent_pool(application_id,recruiter_id,note,consent_reference) VALUES(?,?,?,?)",[d.candidate,user.id,d.note,d.consent]);break;
  case "poolRemove": await conn.execute("DELETE FROM talent_pool WHERE application_id=?",[d.candidate]);break;

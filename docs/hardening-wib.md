@@ -1,0 +1,2 @@
+# Non-destructive workspace hardening
+UTC datetime strings are interpreted as UTC and displayed in Asia/Jakarta; date-only fields are not shifted. No migration, reset, data deletion, R2 rewrite, or cross-schema operation. Existing historical timestamps must already be UTC; no bulk corrections were made. Draft offer edits only; sent/accepted offers are immutable. Closed jobs can be reopened. Dashboard shows upcoming interviews and recent applications. Full live E2E, brand RBAC, account recovery, retention and broader workflow changes remain pending.
