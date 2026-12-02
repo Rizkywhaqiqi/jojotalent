@@ -1,0 +1,6 @@
+"use client";
+import {Search,Filter,X} from "lucide-react";
+import {useRouter} from "next/navigation";
+import {useState} from "react";
+const brands=["Jojo Juice","Anna Saltbread","Guulak","JLY Dessert","JOJO Group"];
+export default function PipelineFilters({initialSearch,initialBrand}:{initialSearch:string;initialBrand:string}){const router=useRouter();const [search,setSearch]=useState(initialSearch),[brand,setBrand]=useState(initialBrand);return <form className="filter-bar" onSubmit={e=>{e.preventDefault();const p=new URLSearchParams();if(search.trim())p.set("q",search.trim());if(brand)p.set("brand",brand);router.push("/recruitment"+(p.size?"?"+p.toString():""))}}><label className="search-field"><Search size={18}/><input aria-label="Cari kandidat atau posisi" placeholder="Cari nama kandidat atau posisi..." value={search} onChange={e=>setSearch(e.target.value)} maxLength={100}/></label><label className="select-field"><Filter size={16}/><select aria-label="Filter brand" value={brand} onChange={e=>setBrand(e.target.value)}><option value="">Semua brand</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><button className="primary" type="submit">Terapkan</button><button type="button" className="secondary-action" onClick={()=>{setSearch("");setBrand("");router.push("/recruitment")}}><X size={16}/> Reset</button></form>}
