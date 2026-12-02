@@ -13,9 +13,10 @@ import {stages,allowed,validRejection} from "../../lib/pipeline";
 export async function login(form:FormData){
  gate();
  const v=z.object({email:z.string().trim().email().max(254).toLowerCase(),password:z.string().min(1).max(72).refine(s=>Buffer.byteLength(s,"utf8")<=72)}).safeParse(Object.fromEntries(form));
- if(!v.success||!await challenge(form,"recruiter_login"))redirect("/recruitment/login?error=1");
+ if(!v.success)redirect("/recruitment/login?error=1");
+ if(!await challenge(form,"recruiter_login"))redirect("/recruitment/login?error=verification");
  const subject=digest(v.data.email);
- const connection=await db().getConnection();let ok=false;const raw=token();
+ const connection=await db().getConnection().catch(()=>null);if(!connection){console.error("TALENT_AUTH recruiter database_unavailable");redirect("/recruitment/login?error=service")};let ok=false,serviceError=false;const raw=token();
  try{
  await connection.beginTransaction();
  await connection.execute("INSERT INTO login_limits(subject_hash,attempts,expires_at) VALUES(?,0,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<=UTC_TIMESTAMP(),0,attempts),expires_at=IF(expires_at<=UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),expires_at)",[subject]);
@@ -24,10 +25,11 @@ export async function login(form:FormData){
  const [users]=await connection.execute<RowDataPacket[]>("SELECT id,password_hash FROM recruiters WHERE email=? AND active=1 FOR UPDATE",[v.data.email]);
  const user=users[0];const matches=await bcrypt.compare(v.data.password,user?.password_hash??"$2b$12$LQv3c1yqBWVHxkd0LHAkCOYyZI6o0YjZ6PCX8PjJmL86gT.Djy7C6");
  if(user&&matches){await connection.execute("INSERT INTO recruiter_sessions(token_hash,recruiter_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",[digest(raw),user.id]);await connection.execute("DELETE FROM login_limits WHERE subject_hash=?",[subject]);await connection.execute("INSERT INTO workflow_audit(recruiter_id,action) VALUES(?,?)",[user.id,"login"]);ok=true;}
- else await connection.execute("UPDATE login_limits SET attempts=attempts+1 WHERE subject_hash=?",[subject]);
- }
+ else {console.warn("TALENT_AUTH recruiter credentials_rejected");await connection.execute("UPDATE login_limits SET attempts=attempts+1 WHERE subject_hash=?",[subject]);}
+ }else console.warn("TALENT_AUTH recruiter rate_limited");
  await connection.commit();
- }catch(error){await connection.rollback();throw error}finally{connection.release()}
+ }catch{serviceError=true;try{await connection.rollback()}catch{}console.error("TALENT_AUTH recruiter transaction_failed")}finally{connection.release()}
+ if(serviceError)redirect("/recruitment/login?error=service");
  if(!ok)redirect("/recruitment/login?error=1");
  (await cookies()).set(COOKIE,raw,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/recruitment",maxAge:28800});
  redirect("/recruitment");
