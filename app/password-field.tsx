@@ -1,0 +1,3 @@
+"use client";
+import {useState} from "react";
+export default function PasswordField({name="password",label="Password",minLength=1,autoComplete="current-password"}:{name?:string;label?:string;minLength?:number;autoComplete?:string}){const [visible,setVisible]=useState(false);return <label className="auth-field">{label}<span className="password-control"><input name={name} type={visible?"text":"password"} minLength={minLength} maxLength={72} required autoComplete={autoComplete}/><button type="button" aria-pressed={visible} aria-label={(visible?"Sembunyikan ":"Tampilkan ")+label.toLowerCase()} onClick={()=>setVisible(v=>!v)}>{visible?"Sembunyikan":"Lihat"}</button></span></label>}
