@@ -86,3 +86,6 @@
 
 /* White original marks require a contrasting surface, not recoloring. */
 .jojo-official-mark{background:#b71525!important;border-radius:10px!important;padding:6px;box-sizing:border-box}.glass-careers .minimal-brands>div>.official-brand{border-left:0;padding:10px 14px}.glass-careers .minimal-brands>div{background:linear-gradient(150deg,#c92638,#98101f);border-radius:16px;box-shadow:inset 0 1px 1px #ffffff50,0 6px 16px #7d14201c;overflow:hidden}.glass-careers .minimal-brands>div>.official-brand+.official-brand{border-left:1px solid #ffffff30}.auth-brands{background:linear-gradient(150deg,#c92638,#98101f);border-radius:14px;padding:10px 12px}.auth-brands .official-brand{padding:4px}@media(max-width:760px){.glass-careers .minimal-brands>div>.official-brand+.official-brand{border-left:0}.glass-careers .minimal-brands>div>.official-brand{padding:8px}.glass-careers .minimal-brands>div{gap:0}.jojo-official-mark{padding:4px;border-radius:8px!important}}
+
+/* Keep the official logo unframed in the public career navbar. */
+.glass-careers .landing-brand .jojo-official-mark{background:transparent!important;border-radius:0!important;padding:0;box-shadow:none!important}
