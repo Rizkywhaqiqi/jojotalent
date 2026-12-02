@@ -1,0 +1,2 @@
+export const criteria=["Kesesuaian kualifikasi","Pengalaman kerja","Kemampuan komunikasi","Kesiapan bekerja","Kesesuaian kompetensi"] as const;
+export type ReviewDetail={id:string;name:string;email:string;phone:string;role:string;brand:string;stage:import("./pipeline").Stage;cvStatus:string;createdAt:string;history:{from:string;to:string;reason:string|null;note:string|null;at:string;recruiter:string}[];reviews:{id:string;stage:string;scores:number[];note:string;at:string;recruiter:string}[]};
