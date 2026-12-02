@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:pdf": "node --test tests/pdf-validation.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -18,7 +19,9 @@
     "bcryptjs": "^3.0.2",
     "zod": "^4.1.12",
     "@aws-sdk/client-s3": "^3.900.0",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "file-type": "^21.3.0",
+    "pdf-lib": "1.17.1"
   },
   "devDependencies": {
     "@types/node": "^20",
