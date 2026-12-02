@@ -1,0 +1,6 @@
+import {actor} from "../../../../../lib/auth";import {rows,write} from "../../../../../lib/db";import {readCleanCV} from "../../../../../lib/cv";import type {RowDataPacket} from "mysql2/promise";
+export const dynamic="force-dynamic";export const runtime="nodejs";
+const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox","Referrer-Policy":"no-referrer"};
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){const user=await actor();const {id}=await params;if(!/^[1-9][0-9]{0,14}$/.test(id))return new Response(null,{status:404,headers});
+const [cv]=await rows<RowDataPacket>("SELECT d.object_key FROM applications a JOIN candidate_documents d ON d.id=a.candidate_document_id AND d.candidate_id=a.candidate_id AND d.object_key=a.cv_key WHERE a.id=? AND a.cv_status='CLEAN' AND d.scan_status='CLEAN'",[id]);if(!cv)return new Response(null,{status:404,headers});
+try{const bytes=await readCleanCV(cv.object_key);await write("INSERT INTO workflow_audit(recruiter_id,application_id,action) VALUES(?,?,'cv_download')",[user.id,id]);return new Response(new Uint8Array(bytes),{headers:{...headers,"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="CV-JT-'+id+'.pdf"'}})}catch{return new Response(null,{status:503,headers})}}
