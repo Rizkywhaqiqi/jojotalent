@@ -1,3 +1,4 @@
+import {PublicCareerNav,PublicCareerFooter} from "./public-career-shell";
 import Link from "next/link";
 import {enabled} from "../lib/db";
 export const dynamic="force-dynamic";
@@ -5,10 +6,10 @@ const brands=["Jojo Juice","JLY Dessert","Guulak","Anna Saltbread"];
 const steps=[["Buat profil","Satu akun untuk seluruh brand."],["Pilih lowongan","Temukan posisi yang sesuai dengan minatmu."],["Kirim lamaran","Lengkapi profil dan unggah CV."],["Pantau proses","Ikuti perkembangan seleksi dari portal kandidat."]];
 export default function Page(){
  const live=enabled()&&process.env.VERCEL_ENV!=="preview";
- return <div className="landing minimal-careers glass-careers"><header className="landing-nav"><div className="landing-inner landing-nav-row"><Link href="/" className="landing-brand" aria-label="JOJO Talent beranda"><span><strong><span className="brand-accent">JOJO</span> Talent</strong><small>CAREERS BY JOJO GROUP</small></span></Link><nav aria-label="Navigasi utama"><a href="#brands">Brand kami</a><a href="#process">Cara melamar</a>{live&&<Link href="/career">Lowongan</Link>}</nav>{live?<div className="landing-nav-actions"><Link className="landing-login" href="/login">Masuk</Link><Link className="landing-cta" href="/register">Daftar</Link></div>:<span className="landing-preview-label">Portal karier</span>}</div></header>
+ return <div className="landing minimal-careers glass-careers"><PublicCareerNav live={live}/>
  <main className="landing-main"><section className="landing-inner photo-hero"><div className="hero-glare" aria-hidden="true"/><div className="photo-hero-copy"><h1>Temukan kesempatan <span>kariermu.</span></h1><p>Mulai perjalanan karier bersama JOJO Group. Temukan peran yang sesuai dan berkembang bersama kami.</p>{live?<div className="landing-hero-actions"><Link className="landing-cta" href="/career">Jelajahi lowongan</Link><Link className="landing-outline" href="/register">Buat akun pelamar</Link></div>:<p className="landing-notice">Workspace sedang disiapkan. Registrasi dan lamaran belum dibuka.</p>}</div></section>
  <section className="landing-inner minimal-brands" id="brands"><p className="section-kicker">Brand dalam JOJO Group</p><div>{brands.map(name=><span key={name}>{name}</span>)}</div></section>
  <section className="landing-inner minimal-process" id="process"><div className="landing-section-heading"><div><h2>Karier <span className="brand-accent">dimulai</span> dari sini.</h2></div></div><div className="minimal-steps">{steps.map(([title,desc],i)=><article key={title}><span className="step-no">0{i+1}</span><h3>{title}</h3><p>{desc}</p></article>)}</div></section>
  {live&&<section className="landing-inner minimal-bottom"><div><h2>Siap untuk <span className="brand-accent">langkah berikutnya?</span></h2><p>Jelajahi kesempatan di seluruh brand JOJO Group.</p></div><Link className="landing-cta" href="/register">Daftar sekarang</Link></section>}</main>
- <footer className="landing-footer"><div className="landing-inner landing-footer-row"><div><strong>JOJO Talent</strong><small>Portal recruitment JOJO Group</small></div><small>© {new Date().getFullYear()} JOJO Group</small>{live&&<Link href="/recruitment/login">Akses HR</Link>}</div></footer></div>
+ <PublicCareerFooter live={live}/></div>
 }
