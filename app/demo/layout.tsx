@@ -1,0 +1,1 @@
+import {notFound} from "next/navigation";export const dynamic="force-dynamic";export default function Layout({children}:{children:React.ReactNode}){if(process.env.VERCEL_ENV==="production")notFound();return children}

@@ -1,0 +1,1 @@
+import AuthForm from "../candidate-auth-form";export const dynamic="force-dynamic";export default async function Page({searchParams}:{searchParams:Promise<{error?:string}>}){return <AuthForm mode="register" error={(await searchParams).error}/>}

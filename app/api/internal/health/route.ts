@@ -7,7 +7,7 @@ export const dynamic="force-dynamic";
 export const maxDuration=30;
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const hash=(v:string)=>createHash("sha256").update(v).digest();
-const requiredTables=["applications","candidate_reviews","employment_offers","interviews","jobs","login_limits","onboarding_transfers","recruiter_sessions","recruiters","stage_events","talent_pool","workflow_audit","workspace_settings"];
+const requiredTables=["applications","candidate_reviews","employment_offers","interviews","jobs","login_limits","onboarding_transfers","recruiter_sessions","recruiters","stage_events","talent_pool","workflow_audit","workspace_settings","candidate_accounts","candidate_profiles","candidate_sessions","candidate_documents","candidate_login_limits","candidate_notifications","candidate_recovery_tokens"];
 function authorized(request:Request){
  const secret=process.env.TALENT_HEALTHCHECK_TOKEN;
  const provided=request.headers.get("authorization")??"";
@@ -35,6 +35,7 @@ export async function POST(request:Request){
  if(!authorized(request))return new Response(null,{status:404,headers});
  const [mysqlOk,r2Ok]=await Promise.all([database().catch(()=>false),storage().catch(()=>false)]);
  const turnstileConfigured=!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY&&!!process.env.TURNSTILE_SECRET_KEY&&process.env.TURNSTILE_EXPECTED_HOSTNAME==="jojotalent.vercel.app";
- const ok=mysqlOk&&r2Ok&&turnstileConfigured;
- return Response.json({ok,mysql:mysqlOk?"pass":"fail",r2HeadBucket:r2Ok?"pass":"fail",turnstileConfig:turnstileConfigured?"present":"missing"},{status:ok?200:503,headers});
+ const identityConfigured=(process.env.CANDIDATE_NIK_HMAC_KEY?.length??0)>=32;
+ const ok=mysqlOk&&r2Ok&&turnstileConfigured&&identityConfigured;
+ return Response.json({ok,mysql:mysqlOk?"pass":"fail",r2HeadBucket:r2Ok?"pass":"fail",turnstileConfig:turnstileConfigured?"present":"missing",candidateIdentityConfig:identityConfigured?"present":"missing"},{status:ok?200:503,headers});
 }
