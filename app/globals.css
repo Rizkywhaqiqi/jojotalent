@@ -73,3 +73,10 @@
 
 /* Company identity on authentication pages; optimized responsive image. */
 .auth-photo.auth-building{position:relative;height:clamp(200px,25vw,320px);background:linear-gradient(145deg,#fff8,#e8b7c2);border:0;box-shadow:none;border-radius:20px;isolation:isolate}.auth-building img{object-fit:cover;object-position:75% center}.auth-building:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#f8f4f526,transparent 35%),linear-gradient(0deg,#eddee320,transparent 25%)}@media(max-width:760px){.auth-photo.auth-building{height:clamp(170px,45vw,250px);border-radius:16px}.auth-building img{object-position:70% center}}
+
+/* Company-led hero: one continuous image, no decorative glass frames. */
+.glass-careers .building-hero{background:#f4e9ec;overflow:hidden}
+.building-hero-image{z-index:-2;object-fit:cover;object-position:center center}
+.building-hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#faf7f8f5 0%,#faf7f8d9 22%,#faf7f88c 38%,#faf7f800 59%)}
+.glass-careers .building-hero .photo-hero-copy{position:relative;z-index:1}
+@media(max-width:760px){.glass-careers .building-hero{background:#f9f4f6;padding-bottom:325px}.building-hero-image{object-fit:contain;object-position:80% bottom;max-height:360px;top:auto!important}.building-hero:before{background:linear-gradient(180deg,#f9f4f6 0%,#f9f4f6 43%,#f9f4f6e6 51%,transparent 74%)}}
